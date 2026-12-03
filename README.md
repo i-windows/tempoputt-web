@@ -6,6 +6,9 @@ A browser-based visualisation of TempoPutt LED, designed to help golfers develop
 
 The animated LED strip provides a visual guide for the backswing and downswing. Simply follow the moving light to match the desired stroke tempo and improve consistency on the greens.
 
+## Calibration.
+Calibrate first to get better feedback. Set Calibration backswing length for a 10ft putt.
+
 ## Features
 
 - Visual representation of a putting stroke
