@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<!--
+  TempoPutter Web
+  Created by DB
+-->
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TempoPutter</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#15181d;--muted:#5b6470;--card:#fff;--line:#d9dde3;--accent:#1f7a4d;--strip:#0d0f12;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101215;--fg:#e9ecf0;--muted:#98a2b0;--card:#181b20;--line:#2a2f37;--accent:#2f9c68;--strip:#050607}}
+:root[data-theme="dark"]{--bg:#101215;--fg:#e9ecf0;--muted:#98a2b0;--card:#181b20;--line:#2a2f37;--accent:#2f9c68;--strip:#050607}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}
+canvas{width:100%;height:96px;display:block;background:var(--strip);border-radius:10px}
+canvas:fullscreen{width:100vw;height:100dvh;max-height:100vh;border-radius:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px}
+button{font:inherit;padding:8px 14px;margin:4px 6px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button:active{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(1px);box-shadow:inset 0 2px 4px #0003}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(1px);box-shadow:inset 0 2px 4px #0005}
+label{display:block;margin-top:14px}
+label b{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%}
+.small{color:var(--muted);font-size:14px;margin:8px 0 0}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
+</style></head><body>
+<main>
+<h1>TempoPutter</h1>
+<canvas id="c"></canvas>
+<p class="small" id="r"></p>
+<p class="small"><span style="color:#4d6bff">●</span> top of backswing &nbsp; <span style="color:#2fd06b">●</span> impact &nbsp; <span style="color:#ff4d4d">●</span> end of follow-through</p>
+<div class="card">
+  <button id="led">LED: ON</button><button id="zoom">Zoom to stroke: OFF</button><button id="fullscreen">Fullscreen landscape</button><button id="reset">Reset to defaults</button>
+  <p class="small">Putt length</p><div id="pp"></div>
+  <p class="small">Backswing : downswing ratio</p><div id="rp"></div>
+  <p class="small">LED density (LEDs per meter)</p>
+  <div id="f"></div>
+  <hr>
+  <div id="bottom-f"></div>
+</div>
+</main>
+<script>
+const D={putt:10,stimp:10,tempo:180,ratio:2,pause:2000,bright:220,ref:7.5,density:60,count:100,on:true,zoom:false};
+const F=[['putt','Putt length (ft)',1,60,1],['stimp','Green speed (Stimp)',6,15,0.5],
+ ['tempo','Tempo (BPM)',60,220,1],['ratio','Backswing : downswing time ratio',0.5,3,0.1],
+ ['pause','Pause between strokes (ms)',500,5000,100],['bright','Brightness',0,255,1],
+ ['ref','Calibration: backswing (in) for 10 ft at Stimp 10',2,12,0.5],
+ ['density','LED density (LEDs per meter)',20,200,1],['count','Strip length (LEDs)',40,300,10]];
+let S={...D};
+try{const j=JSON.parse(localStorage.getItem('tempoputter'));if(j)S={...D,...j};}catch(e){}
+/* Saves the complete TempoPutter settings object to browser local storage. */
+const save=()=>{try{localStorage.setItem('tempoputter',JSON.stringify(S));}catch(e){}};
+
+const FOLLOW=0.67,TOP=2*Math.PI/3;
+const COL={start:[255,0,0],mid:[0,170,0],end:[0,0,255],pix:[255,255,255]};
+let M={},buf=new Float32Array(300),phase=2,phaseStart=0;
+
+/* Returns the forward-stroke position along the mathematically defined timing curve. */
+const prof=t=>(Math.sin(t)-0.5*Math.sin(2*t))/1.2990381;  // forward stroke curve
+/* Calculates a smooth normalized backswing position from elapsed progress. */
+const back=u=>{const u3=u*u*u;return M.a3*u3+M.a4*u3*u+M.a5*u3*u*u;};  // backswing curve
+
+/* Recalculates strip geometry, timing, clamping, and derived stroke values after settings change. */
+function compute(){
+  const n=S.count,imp=Math.floor(n/2),lpi=S.density/39.37;
+  let inch=S.ref*Math.sqrt(S.putt/S.stimp);
+  const maxIn=(Math.min(imp,n-1-imp)-1)/lpi;
+  M.clamped=inch>maxIn;inch=Math.max(1,Math.min(inch,maxIn));
+  M.imp=imp;M.inch=inch;M.b=inch*lpi;M.f=M.b*FOLLOW;
+  const beat=60000/S.tempo;M.down=beat;M.backMs=beat*S.ratio;
+  const al=-2*Math.pow(Math.PI*S.ratio/3,2);
+  M.a5=(al+12)/2;M.a4=-3-2*M.a5;M.a3=4+M.a5;
+  let lo=Math.PI,hi=4*Math.PI/3;
+  for(let i=0;i<24;i++){const m=(lo+hi)/2;if(prof(m)>-FOLLOW)lo=m;else hi=m;}
+  M.fwd=M.down*3*((lo+hi)/2-TOP)/Math.PI;
+  buf=new Float32Array(n*3);phase=2;phaseStart=performance.now();M.topF=0;M.impF=0;M.impDone=false;
+  document.getElementById('r').textContent=
+    `Backswing ${M.inch.toFixed(1)} in (${M.b.toFixed(1)} LEDs) · back ${(M.backMs/1000).toFixed(2)} s · down ${(M.down/1000).toFixed(2)} s`+
+    (M.clamped?' · limited by strip length':'');
+}
+
+/* Adds a fractional white-light intensity to one LED buffer position. */
+function addPix(i,w){if(i<0||i>=S.count)return;for(let c=0;c<3;c++)buf[i*3+c]=Math.min(255,buf[i*3+c]+255*w);}
+/* Sets an LED in the RGB animation buffer to the supplied color. */
+function setLed(i,c){i=Math.max(0,Math.min(S.count-1,i));buf[i*3]=c[0];buf[i*3+1]=c[1];buf[i*3+2]=c[2];}
+
+/* Advances the stroke state machine, fades the trail, and updates LED positions for one frame. */
+function step(now,dt){
+  const imp=M.imp,k=Math.pow(0.647,dt/10);  // same trail fade as the strip firmware
+  for(let i=0;i<buf.length;i++)buf[i]*=k;
+  setLed(imp,now<M.impF?COL.pix:COL.mid);
+  setLed(Math.round(imp+M.b),now<M.topF?COL.pix:COL.end);
+  setLed(Math.round(imp-M.f),COL.start);
+  const el=now-phaseStart;let pos=null;
+  if(phase===0){
+    pos=imp+M.b*back(Math.min(1,el/M.backMs));
+    if(el>=M.backMs){phase=1;phaseStart+=M.backMs;M.topF=now+120;M.impDone=false;}
+  }else if(phase===1){
+    pos=imp+M.b*prof(TOP+(Math.PI/3)*Math.min(el,M.fwd)/M.down);
+    if(!M.impDone&&el>=M.down){M.impDone=true;M.impF=now+120;}
+    if(el>=M.fwd){phase=2;phaseStart+=M.fwd;}
+  }else{
+    setLed(imp,(el%500)<250?COL.pix:COL.mid);
+    if(el>=S.pause){phase=0;phaseStart+=S.pause;}
+  }
+  if(pos!==null){const i=Math.floor(pos),fr=pos-i;addPix(i,1-fr);addPix(i+1,fr);}
+}
+
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+/* Renders the RGB LED buffer to the canvas, optionally zoomed around the stroke area. */
+function draw(){
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const n=S.count;let a=0,b=n-1;
+  if(S.zoom){const half=Math.max(12,Math.ceil(M.b)+4);a=Math.max(0,M.imp-half);b=Math.min(n-1,M.imp+half);}
+  const sp=w/(b-a+1),r=Math.min(sp*0.38,h*0.3),br=S.on?Math.min(1,S.bright/220):0;
+  for(let i=a;i<=b;i++){
+    const R=buf[i*3]*br,G=buf[i*3+1]*br,B=buf[i*3+2]*br,lit=R+G+B>=12;
+    ctx.beginPath();ctx.arc((i-a+0.5)*sp,h/2,r,0,6.2832);
+    ctx.fillStyle=lit?`rgb(${R|0},${G|0},${B|0})`:'#262b33';
+    ctx.shadowColor=lit?ctx.fillStyle:'transparent';ctx.shadowBlur=lit?r*1.6:0;
+    ctx.fill();
+  }
+  ctx.shadowBlur=0;
+}
+
+let last=0;
+/* Runs one animation-frame cycle and schedules the next frame. */
+function frame(now){
+  let dt=now-last;last=now;
+  if(dt>300){phase=2;phaseStart=now;dt=16;}  // tab was in the background: restart cleanly
+  if(S.on)step(now,dt);
+  draw();requestAnimationFrame(frame);
+}
+
+// ---- controls ----
+const inp={},presetButtons={putt:[],density:[],ratio:[]};
+F.forEach(f=>{
+  const l=document.createElement('label'),b=document.createElement('b'),i=document.createElement('input');
+  l.append(f[1]+' ',b,i);i.type='range';i.min=f[2];i.max=f[3];i.step=f[4];
+  i.oninput=()=>{b.textContent=i.value;};
+  i.onchange=()=>{S[f[0]]=+i.value;save();compute();};
+  i._b=b;inp[f[0]]=i;
+  const target=document.getElementById(['bright','density','count'].includes(f[0])?'bottom-f':'f');
+  target.appendChild(l);
+  if(f[0]==='density'){const dp=document.createElement('div');dp.id='dp';target.appendChild(dp);}
+});
+/* Synchronizes sliders and toggle-button labels with the current settings. */
+function show(){
+  F.forEach(f=>{inp[f[0]].value=S[f[0]];inp[f[0]]._b.textContent=S[f[0]];});
+  document.getElementById('led').textContent='LED: '+(S.on?'ON':'OFF');
+  document.getElementById('led').className=S.on?'on':'';
+  document.getElementById('zoom').textContent='Zoom to stroke: '+(S.zoom?'ON':'OFF');
+  document.getElementById('zoom').className=S.zoom?'on':'';
+  Object.entries(presetButtons).forEach(([key,buttons])=>buttons.forEach(([button,value])=>{
+    button.className=S[key]===value?'on':'';
+  }));
+}
+/* Creates a row of preset buttons that update a named setting and recalculate the stroke. */
+function preset(box,list,key,fmt){
+  list.forEach(p=>{const b=document.createElement('button'),value=Array.isArray(p)?p[1]:p;b.textContent=fmt?fmt(p):p;
+    presetButtons[key].push([b,value]);
+    b.onclick=()=>{S[key]=value;save();show();compute();};
+    document.getElementById(box).appendChild(b);});
+}
+preset('pp',[3,6,10,20,30],'putt',p=>p+' ft');
+[['1:2',0.5],['1:1',1],['2:1',2]].forEach(p=>{const b=document.createElement('button');b.textContent=p[0];
+  presetButtons.ratio.push([b,p[1]]);
+  b.onclick=()=>{S.ratio=p[1];save();show();compute();};document.getElementById('rp').appendChild(b);});
+preset('dp',[30,60,72,96,144],'density',p=>p+'/m');
+document.getElementById('led').onclick=()=>{S.on=!S.on;save();show();compute();};
+document.getElementById('zoom').onclick=()=>{S.zoom=!S.zoom;save();show();};
+const fsButton=document.getElementById('fullscreen');
+fsButton.onclick=async()=>{
+  try{
+    if(!document.fullscreenElement){await cv.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch(e){}}
+    else await document.exitFullscreen();
+  }catch(e){}
+};
+document.addEventListener('fullscreenchange',()=>{
+  fsButton.textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen landscape';
+  if(!document.fullscreenElement){try{screen.orientation?.unlock?.();}catch(e){}}
+});
+document.getElementById('reset').onclick=()=>{  // keeps LED density, strip length, on/off and zoom
+  S={...D,density:S.density,count:S.count,on:S.on,zoom:S.zoom};save();show();compute();};
+
+show();compute();requestAnimationFrame(frame);
+</script>
+</body></html>
