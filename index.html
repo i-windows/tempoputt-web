@@ -40,8 +40,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--o
 .tabs{display:flex;gap:2px;margin:0 0 10px;padding:3px;background:var(--chip);border-radius:13px}
 .tabs button{flex:1;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:600}
 .tabs button.on{background:var(--card);color:var(--fg);box-shadow:0 1px 3px #0003}
-.seg{display:flex;gap:2px;margin-top:6px;padding:3px;background:var(--chip);border-radius:11px}
-.seg button{flex:1 1 0;min-width:0;min-height:32px;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap}
+.seg{display:flex;gap:2px;margin-top:6px;padding:3px;background:var(--chip);border-radius:14px}
+.seg button{flex:1 1 0;min-width:0;min-height:44px;padding:4px 6px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-size:15px;font-weight:500;line-height:1.15}
 .seg button.on{background:var(--accent);color:var(--onaccent)}
 .grid{display:grid;gap:10px;margin-top:10px}
 @media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
@@ -56,10 +56,11 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .small{color:var(--muted);font-size:12px;margin:8px 0 0}
 .foot{display:flex;justify-content:center;margin-top:12px}
 .foot button{min-height:38px;font-size:14px}
-.snd{margin-top:10px;display:flex;align-items:center;gap:12px}
+.snd{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .snd>p{display:none}
+.snd>p:first-child{display:block;margin:0 0 6px}
 .snd .seg{margin:0;flex:1 1 auto}
-.snd .seg button{flex:1 1 0;padding:4px 8px;font-size:13px}
+.snd .seg button{flex:1 1 0;padding:4px 6px}
 .snd label{display:flex;align-items:center;gap:6px;margin:0;flex:1 1 0;min-width:0}
 .snd label::before{content:"";flex:none;width:18px;height:18px;background:var(--muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E") center/contain no-repeat}
 .snd input{flex:1;min-width:0;width:auto}
@@ -91,7 +92,7 @@ dialog .grid{margin-top:0}
   </div>
   <p class="readout" id="out" aria-live="polite"></p>
   <div class="actions"><button id="run" type="button"></button><button id="fs" type="button">Fullscreen</button><button id="settings" type="button">Settings</button></div>
-  <div class="snd" id="gS"></div>
+  <div class="snd" id="gS" role="group" aria-label="Sound"></div>
 </section>
 
 <section class="card" style="margin-top:10px"><div id="gQ"></div></section>
@@ -307,6 +308,7 @@ function build(){
     slider(Q,{key:'tempo',label:'Tempo',min:60,max:220,step:1,unit:'BPM'});
     label(Q,'Backswing : downswing ratio');
     presets(Q,'ratio',[['1:2',.5],['1:1',1],['2:1',2],['3:1',3]]);
+    label(Q,'Fine-tune the ratio in Settings under Timing.');Q.lastChild.style.marginTop='6px';
     label(Q,'Putting style: follow-through compared with backswing');
     presets(Q,'pstyle',[['Short \u00b7 67%','short'],['Equal','equal'],['Longer \u00b7 120%','long']]);
     // settings panel: set once and forget
@@ -336,4 +338,52 @@ function build(){
   const P=$('gP');
   label(P,'Theme');P.lastChild.style.marginTop='0';
   presets(P,'theme',[['Auto','auto'],['Light','light'],['Dark','dark']],true);
-  labe
+  label(P,'Dot colours');
+  presets(P,'palette',Object.entries(PALETTES).map(([k,v])=>[v.name,k]),true);
+  label(P,'Dot size');
+  presets(P,'dots',[['Small','small'],['Medium','medium'],['Large','large']],true);
+  refreshPresets();
+}
+
+/* ---------- navigation & buttons ---------- */
+function go(tab){if(tab!==S.tab){S.tab=tab;save();}if(location.hash!=='#'+tab)location.hash=tab;build();apply();}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if((t==='putter'||t==='stroke')&&t!==S.tab){S.tab=t;save();build();apply();}});
+$('run').onclick=()=>{unlock();T.toggle();build();apply();setWake();};
+const dlg=$('dlg');
+$('settings').onclick=()=>dlg.showModal();
+$('done').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
+$('reset').onclick=()=>{const keys=S.tab==='putter'?PUTTER_KEYS:STROKE_KEYS;keys.forEach(k=>S[k]=D[k]);save();build();apply();};
+
+/* ---------- fullscreen (rotated fallback for iOS Safari) ---------- */
+const cv=T.cv,fsBtn=$('fs');
+const fbOn=()=>{cv.classList.add('fallback');document.body.classList.add('fs');fsBtn.textContent='Exit fullscreen';};
+const fbOff=()=>{cv.classList.remove('fallback');document.body.classList.remove('fs');fsBtn.textContent='Fullscreen';};
+$('exitFs').onclick=fbOff;
+fsBtn.onclick=async()=>{
+  if(cv.classList.contains('fallback'))return fbOff();
+  if(document.fullscreenElement)return document.exitFullscreen();
+  if(!cv.requestFullscreen)return fbOn();
+  try{await cv.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch(e){}}catch(e){fbOn();}
+};
+document.addEventListener('fullscreenchange',()=>{
+  fsBtn.textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';
+  if(!document.fullscreenElement){try{screen.orientation?.unlock?.();}catch(e){}}
+});
+
+/* ---------- keep screen awake while running ---------- */
+let wake=null;
+async function setWake(){
+  try{
+    if(T.running&&!wake&&document.visibilityState==='visible'&&navigator.wakeLock){
+      wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});
+    }else if(!T.running&&wake){await wake.release();wake=null;}
+  }catch(e){wake=null;}
+}
+document.addEventListener('visibilitychange',setWake);
+
+const h=location.hash.slice(1);if(h==='putter'||h==='stroke')S.tab=h;
+build();apply();setWake();T.start();
+</script>
+</body></html>
