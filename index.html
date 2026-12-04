@@ -1,206 +1,338 @@
 <!DOCTYPE html>
-<!--
-  TempoPutter Web
-  DB. 2026.
--->
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TempoPutter</title>
+<meta name="theme-color" content="#101215">
+<title>TempoPutter · TempoStroke</title>
 <style>
-:root{--bg:#f6f7f9;--fg:#15181d;--muted:#5b6470;--card:#fff;--line:#d9dde3;--accent:#1f7a4d;--strip:#0d0f12;
+:root{--bg:#f3f5f7;--fg:#14181d;--muted:#667080;--card:#fff;--chip:#e9edf1;--line:#dde1e7;--accent:#1f7a4d;--onaccent:#fff;--strip:#0b0d10;
  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101215;--fg:#e9ecf0;--muted:#98a2b0;--card:#181b20;--line:#2a2f37;--accent:#2f9c68;--strip:#050607}}
-:root[data-theme="dark"]{--bg:#101215;--fg:#e9ecf0;--muted:#98a2b0;--card:#181b20;--line:#2a2f37;--accent:#2f9c68;--strip:#050607}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:760px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:4px 0 12px}
-canvas{width:100%;height:96px;display:block;background:var(--strip);border-radius:10px}
-canvas:fullscreen{width:100vw;height:100dvh;max-height:100vh;border-radius:0}
-canvas.landscape-fallback{position:fixed;z-index:10;left:50%;top:50%;width:100vh;height:100vw;max-height:none;border-radius:0;transform:translate(-50%,-50%) rotate(90deg)}
-@supports (height:100dvh){canvas.landscape-fallback{width:100dvh}}
-#fullscreenExit{display:none;position:fixed;z-index:12;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);margin:0;background:#fff;color:#15181d;border-color:#777;box-shadow:0 2px 8px #0008}
-body.landscape-mode #fullscreenExit{display:block}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px}
-button{font:inherit;padding:8px 14px;margin:4px 6px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
-button:active{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(1px);box-shadow:inset 0 2px 4px #0003}
-button.on{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(1px);box-shadow:inset 0 2px 4px #0005}
-label{display:block;margin-top:14px}
-label b{float:right;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%}
-.small{color:var(--muted);font-size:14px;margin:8px 0 0}
-hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1114;--fg:#e9ecf0;--muted:#8f9aa9;--card:#171a1f;--chip:#22262d;--line:#272c34;--accent:#2f9c68;--strip:#050607}}
+:root[data-theme="dark"]{--bg:#0f1114;--fg:#e9ecf0;--muted:#8f9aa9;--card:#171a1f;--chip:#22262d;--line:#272c34;--accent:#2f9c68;--strip:#050607}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation}
+main{max-width:980px;margin:0 auto;padding:10px 14px 28px}
+h2{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.stage{padding:8px 8px 12px}
+.stage>:not(canvas):not(#exitFs){margin-left:6px;margin-right:6px}
+canvas{width:100%;height:124px;display:block;background:var(--strip);border-radius:10px}
+canvas:fullscreen{width:100vw;height:100dvh;border-radius:0}
+canvas.fallback{position:fixed;z-index:10;left:50%;top:50%;width:100dvh;height:100vw;border-radius:0;transform:translate(-50%,-50%) rotate(90deg)}
+#exitFs{display:none;position:fixed;z-index:12;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px)}
+body.fs #exitFs{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--muted);font-size:12px;margin-top:8px}
+.readout{margin-top:4px;margin-bottom:0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{flex:1;padding:10px 6px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);cursor:pointer;transition:background .12s,transform .08s}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
+.tabs{display:flex;gap:2px;margin:0 0 10px;padding:3px;background:var(--chip);border-radius:13px}
+.tabs button{flex:1;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:600}
+.tabs button.on{background:var(--card);color:var(--fg);box-shadow:0 1px 3px #0003}
+.seg{display:flex;gap:2px;margin-top:6px;padding:3px;background:var(--chip);border-radius:11px}
+.seg button{flex:1 1 0;min-width:0;min-height:32px;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap}
+.seg button.on{background:var(--accent);color:var(--onaccent)}
+.grid{display:grid;gap:10px;margin-top:10px}
+@media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
+label{display:block;margin-top:10px;font-size:13px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:baseline}
+.row output{font-variant-numeric:tabular-nums;font-weight:600;color:var(--fg)}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:28px;margin:0;background:transparent;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--accent) var(--p),var(--line) var(--p))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(var(--accent) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1.5px var(--accent),0 1px 4px #0004}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1.5px var(--accent),0 1px 4px #0004}
+.small{color:var(--muted);font-size:12px;margin:8px 0 0}
+.foot{display:flex;justify-content:center;margin-top:12px}
+.foot button{min-height:38px;font-size:14px}
+.snd{margin-top:10px}
+.snd>p{display:none}
+.snd .seg{margin-top:0}
+.snd label{margin-top:4px}
+dialog{inset:0;margin:auto;width:min(720px,calc(100% - 24px));max-height:calc(100dvh - 48px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--fg);overflow:auto}
+dialog::backdrop{background:#0006}
+.sheet{padding:0 14px 14px}
+.sheethead{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:1;background:var(--bg);padding:12px 0 8px}
+.sheethead h2{margin:0}
+.sheethead button{min-height:34px;padding:4px 16px;font-size:14px}
+dialog .grid{margin-top:0}
+@media (min-width:900px) and (orientation:landscape){canvas{height:164px}}
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head><body>
 <main>
-<h1>TempoPutter</h1>
-<canvas id="c"></canvas>
-<button id="fullscreenExit" type="button">Back to page</button>
-<p class="small" id="r"></p>
-<p class="small"><span style="color:#4d6bff">●</span> top of backswing &nbsp; <span style="color:#2fd06b">●</span> impact &nbsp; <span style="color:#ff4d4d">●</span> end of follow-through</p>
-<div class="card">
-  <button id="led">LED: ON</button><button id="zoom">Zoom to stroke: OFF</button><button id="fullscreen">Fullscreen landscape</button><button id="reset">Reset to defaults</button>
-  <p class="small">Putt length</p><div id="pp"></div>
-  <p class="small">Backswing : downswing ratio</p><div id="rp"></div>
-  <p class="small">LED density (LEDs per meter)</p>
-  <div id="f"></div>
-  <hr>
-  <div id="bottom-f"></div>
+<nav class="tabs" role="tablist" aria-label="Trainer">
+  <button type="button" role="tab" data-tab="putter">TempoPutter</button>
+  <button type="button" role="tab" data-tab="stroke">TempoStroke</button>
+</nav>
+
+<section class="card stage">
+  <canvas id="c" aria-label="Tempo trainer"></canvas>
+  <button id="exitFs" type="button">Back to page</button>
+  <div class="legend">
+    <span><span style="color:#4d6bff">●</span> top of backswing</span>
+    <span><span style="color:#2fd06b">●</span> impact</span>
+    <span><span style="color:#ff4d4d">●</span> end of follow-through</span>
+  </div>
+  <p class="readout" id="out" aria-live="polite"></p>
+  <div class="actions"><button id="run" class="primary" type="button"></button><button id="fs" type="button">Fullscreen</button><button id="settings" type="button">Settings</button></div>
+  <div class="snd" id="gS"></div>
+</section>
+
+<section class="card" style="margin-top:10px"><div id="gQ"></div></section>
+
+<dialog id="dlg" aria-label="Settings"><div class="sheet"><div class="sheethead"><h2 id="dlgT">Settings</h2><button id="done" type="button" class="primary">Done</button></div>
+<div class="grid">
+  <section class="card"><h2 id="hA"></h2><div id="gA"></div></section>
+  <section class="card"><h2 id="hB"></h2><div id="gB"></div></section>
+
 </div>
+<div class="foot"><button id="reset" type="button">Reset this tab</button></div></div></dialog>
 </main>
+
 <script>
-const D={putt:10,stimp:10,tempo:180,ratio:2,pause:2000,bright:220,ref:7.5,density:60,count:100,on:true,zoom:false};
-const F=[['putt','Putt length (ft)',1,60,1],['stimp','Green speed (Stimp)',6,15,0.5],
- ['tempo','Tempo (BPM)',60,220,1],['ratio','Backswing : downswing time ratio',0.5,3,0.1],
- ['pause','Pause between strokes (ms)',500,5000,100],['bright','Brightness',0,255,1],
- ['ref','Calibration: backswing (in) for 10 ft at Stimp 10',2,12,0.5],
- ['density','LED density (LEDs per meter)',20,200,1],['count','Strip length (LEDs)',40,300,10]];
+"use strict";
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+/* ---------- settings (putt in ft and ref in in internally) ---------- */
+const D={tab:'putter',units:'imperial',snd:'tones',vol:60,
+  putt:10,stimp:10,tempo:180,ratio:2,pause:2,ref:7.5,pstyle:'equal',        // TempoPutter
+  type:'long',down:8,spause:2,size:100};                      // TempoStroke
+const PUTTER_KEYS=['putt','stimp','tempo','ratio','pause','ref','pstyle'],STROKE_KEYS=['type','down','spause','size'];
+const KEY='tempoputter.v3';
 let S={...D};
-try{const j=JSON.parse(localStorage.getItem('tempoputter'));if(j)S={...D,...j};}catch(e){}
-/* Saves the complete TempoPutter settings object to browser local storage. */
-const save=()=>{try{localStorage.setItem('tempoputter',JSON.stringify(S));}catch(e){}};
+try{for(const k of ['tempoputter.v2',KEY]){const j=JSON.parse(localStorage.getItem(k));if(j&&typeof j==='object')S={...S,...j};}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
 
-const FOLLOW=0.67,TOP=2*Math.PI/3;
-const COL={start:[255,0,0],mid:[0,170,0],end:[0,0,255],pix:[255,255,255]};
-let M={},buf=new Float32Array(300),phase=2,phaseStart=0;
+const UNIT={
+  imperial:{len:{u:'ft',k:1,min:1,max:60,step:1,presets:[3,6,10,20,30]},sm:{u:'in',k:1,min:2,max:12,step:.5}},
+  metric:{len:{u:'m',k:.3048,min:.5,max:18,step:.5,presets:[1,2,3,6,9]},sm:{u:'cm',k:2.54,min:5,max:30,step:.5}}
+};
+/* Tour Tempo (John Novosel): swing timed in frames of 30 fps video; ratio stays fixed, speed varies. */
+const FPS=30;
+const RATIO={long:3,short:2};
+const PSTYLE={short:.67,equal:1,long:1.2};   // putting follow-through as a fraction of the backswing
+const DESC={
+  long:{6:'Very fast, e.g. Jon Rahm, Rickie Fowler',7:'Fast, e.g. Tiger Woods (2006), Annika Sorenstam',8:'Medium, e.g. Jack Nicklaus',9:'Smooth, e.g. Bobby Jones',10:'Slow, e.g. Payne Stewart'},
+  short:{7:'Fast',8:'Medium-fast',9:'Medium',10:'Medium-slow',11:'Slow'}
+};
 
-/* Returns the forward-stroke position along the mathematically defined timing curve. */
-const prof=t=>(Math.sin(t)-0.5*Math.sin(2*t))/1.2990381;  // forward stroke curve
-/* Calculates a smooth normalized backswing position from elapsed progress. */
-const back=u=>{const u3=u*u*u;return M.a3*u3+M.a4*u3*u+M.a5*u3*u*u;};  // backswing curve
-
-/* Recalculates strip geometry, timing, clamping, and derived stroke values after settings change. */
-function compute(){
-  const n=S.count,imp=Math.floor(n/2),lpi=S.density/39.37;
-  let inch=S.ref*Math.sqrt(S.putt/S.stimp);
-  const maxIn=(Math.min(imp,n-1-imp)-1)/lpi;
-  M.clamped=inch>maxIn;inch=Math.max(1,Math.min(inch,maxIn));
-  M.imp=imp;M.inch=inch;M.b=inch*lpi;M.f=M.b*FOLLOW;
-  const beat=60000/S.tempo;M.down=beat;M.backMs=beat*S.ratio;
-  const al=-2*Math.pow(Math.PI*S.ratio/3,2);
-  M.a5=(al+12)/2;M.a4=-3-2*M.a5;M.a3=4+M.a5;
-  let lo=Math.PI,hi=4*Math.PI/3;
-  for(let i=0;i<24;i++){const m=(lo+hi)/2;if(prof(m)>-FOLLOW)lo=m;else hi=m;}
-  M.fwd=M.down*3*((lo+hi)/2-TOP)/Math.PI;
-  buf=new Float32Array(n*3);phase=2;phaseStart=performance.now();M.topF=0;M.impF=0;M.impDone=false;
-  document.getElementById('r').textContent=
-    `Backswing ${M.inch.toFixed(1)} in (${M.b.toFixed(1)} LEDs) · back ${(M.backMs/1000).toFixed(2)} s · down ${(M.down/1000).toFixed(2)} s`+
-    (M.clamped?' · limited by strip length':'');
-}
-
-/* Adds a fractional white-light intensity to one LED buffer position. */
-function addPix(i,w){if(i<0||i>=S.count)return;for(let c=0;c<3;c++)buf[i*3+c]=Math.min(255,buf[i*3+c]+255*w);}
-/* Sets an LED in the RGB animation buffer to the supplied color. */
-function setLed(i,c){i=Math.max(0,Math.min(S.count-1,i));buf[i*3]=c[0];buf[i*3+1]=c[1];buf[i*3+2]=c[2];}
-
-/* Advances the stroke state machine, fades the trail, and updates LED positions for one frame. */
-function step(now,dt){
-  const imp=M.imp,k=Math.pow(0.647,dt/10);  // same trail fade as the strip firmware
-  for(let i=0;i<buf.length;i++)buf[i]*=k;
-  setLed(imp,now<M.impF?COL.pix:COL.mid);
-  setLed(Math.round(imp+M.b),now<M.topF?COL.pix:COL.end);
-  setLed(Math.round(imp-M.f),COL.start);
-  const el=now-phaseStart;let pos=null;
-  if(phase===0){
-    pos=imp+M.b*back(Math.min(1,el/M.backMs));
-    if(el>=M.backMs){phase=1;phaseStart+=M.backMs;M.topF=now+120;M.impDone=false;}
-  }else if(phase===1){
-    pos=imp+M.b*prof(TOP+(Math.PI/3)*Math.min(el,M.fwd)/M.down);
-    if(!M.impDone&&el>=M.down){M.impDone=true;M.impF=now+120;}
-    if(el>=M.fwd){phase=2;phaseStart+=M.fwd;}
-  }else{
-    setLed(imp,(el%500)<250?COL.pix:COL.mid);
-    if(el>=S.pause){phase=0;phaseStart+=S.pause;}
-  }
-  if(pos!==null){const i=Math.floor(pos),fr=pos-i;addPix(i,1-fr);addPix(i+1,fr);}
-}
-
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const exitFullscreenButton=document.getElementById('fullscreenExit');
-function exitLandscapeFallback(){cv.classList.remove('landscape-fallback');document.body.classList.remove('landscape-mode');}
-exitFullscreenButton.onclick=exitLandscapeFallback;
-/* Renders the RGB LED buffer to the canvas, optionally zoomed around the stroke area. */
-function draw(){
-  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
-  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const n=S.count;let a=0,b=n-1;
-  if(S.zoom){const half=Math.max(12,Math.ceil(M.b)+4);a=Math.max(0,M.imp-half);b=Math.min(n-1,M.imp+half);}
-  const sp=w/(b-a+1),r=Math.min(sp*0.38,h*0.3),br=S.on?Math.min(1,S.bright/220):0;
-  for(let i=a;i<=b;i++){
-    const R=buf[i*3]*br,G=buf[i*3+1]*br,B=buf[i*3+2]*br,lit=R+G+B>=12;
-    ctx.beginPath();ctx.arc((i-a+0.5)*sp,h/2,r,0,6.2832);
-    ctx.fillStyle=lit?`rgb(${R|0},${G|0},${B|0})`:'#262b33';
-    ctx.shadowColor=lit?ctx.fillStyle:'transparent';ctx.shadowBlur=lit?r*1.6:0;
-    ctx.fill();
-  }
-  ctx.shadowBlur=0;
-}
-
-let last=0;
-/* Runs one animation-frame cycle and schedules the next frame. */
-function frame(now){
-  let dt=now-last;last=now;
-  if(dt>300){phase=2;phaseStart=now;dt=16;}  // tab was in the background: restart cleanly
-  if(S.on)step(now,dt);
-  draw();requestAnimationFrame(frame);
-}
-
-// ---- controls ----
-const inp={},presetButtons={putt:[],density:[],ratio:[]};
-F.forEach(f=>{
-  const l=document.createElement('label'),b=document.createElement('b'),i=document.createElement('input');
-  l.append(f[1]+' ',b,i);i.type='range';i.min=f[2];i.max=f[3];i.step=f[4];
-  i.oninput=()=>{b.textContent=i.value;};
-  i.onchange=()=>{S[f[0]]=+i.value;save();compute();};
-  i._b=b;inp[f[0]]=i;
-  const target=document.getElementById(['bright','density','count'].includes(f[0])?'bottom-f':'f');
-  target.appendChild(l);
-  if(f[0]==='density'){const dp=document.createElement('div');dp.id='dp';target.appendChild(dp);}
-});
-/* Synchronizes sliders and toggle-button labels with the current settings. */
-function show(){
-  F.forEach(f=>{inp[f[0]].value=S[f[0]];inp[f[0]]._b.textContent=S[f[0]];});
-  document.getElementById('led').textContent='LED: '+(S.on?'ON':'OFF');
-  document.getElementById('led').className=S.on?'on':'';
-  document.getElementById('zoom').textContent='Zoom to stroke: '+(S.zoom?'ON':'OFF');
-  document.getElementById('zoom').className=S.zoom?'on':'';
-  Object.entries(presetButtons).forEach(([key,buttons])=>buttons.forEach(([button,value])=>{
-    button.className=S[key]===value?'on':'';
-  }));
-}
-/* Creates a row of preset buttons that update a named setting and recalculate the stroke. */
-function preset(box,list,key,fmt){
-  list.forEach(p=>{const b=document.createElement('button'),value=Array.isArray(p)?p[1]:p;b.textContent=fmt?fmt(p):p;
-    presetButtons[key].push([b,value]);
-    b.onclick=()=>{S[key]=value;save();show();compute();};
-    document.getElementById(box).appendChild(b);});
-}
-preset('pp',[3,6,10,20,30],'putt',p=>p+' ft');
-[['1:2',0.5],['1:1',1],['2:1',2]].forEach(p=>{const b=document.createElement('button');b.textContent=p[0];
-  presetButtons.ratio.push([b,p[1]]);
-  b.onclick=()=>{S.ratio=p[1];save();show();compute();};document.getElementById('rp').appendChild(b);});
-preset('dp',[30,60,72,96,144],'density',p=>p+'/m');
-document.getElementById('led').onclick=()=>{S.on=!S.on;save();show();compute();};
-document.getElementById('zoom').onclick=()=>{S.zoom=!S.zoom;save();show();};
-const fsButton=document.getElementById('fullscreen');
-fsButton.onclick=async()=>{
-  if(cv.classList.contains('landscape-fallback')){exitLandscapeFallback();fsButton.textContent='Fullscreen landscape';return;}
-  if(!cv.requestFullscreen){cv.classList.add('landscape-fallback');document.body.classList.add('landscape-mode');fsButton.textContent='Exit fullscreen';return;}
+/* ---------- metronome (Web Audio) ---------- */
+let ac=null;
+function unlock(){   // must run inside a tap or click; the silent blip primes iOS Safari
   try{
-    if(!document.fullscreenElement){await cv.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch(e){cv.classList.add('landscape-fallback');document.body.classList.add('landscape-mode');}}
-    else await document.exitFullscreen();
-  }catch(e){cv.classList.add('landscape-fallback');document.body.classList.add('landscape-mode');}
-  if(cv.classList.contains('landscape-fallback'))fsButton.textContent='Exit fullscreen';
+    ac=ac||new(window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='running')return;
+    ac.resume();
+    const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0);
+  }catch(e){}
+}
+['pointerdown','touchend','click','keydown'].forEach(e=>document.addEventListener(e,unlock,{passive:true}));
+const SOUNDS={go:[660,.09,.8],top:[880,.09,.8],impact:[1320,.16,1],beat:[1000,.035,.45]};   // [Hz, seconds, gain]
+function tone(kind){
+  if(S.snd==='off'||!ac||S.vol<=0||(kind==='beat'&&S.snd!=='beats'))return;
+  if(ac.state!=='running'){ac.resume();return;}
+  const [f,d,g]=SOUNDS[kind],o=ac.createOscillator(),n=ac.createGain(),t=ac.currentTime;
+  o.type='sine';o.frequency.value=f;
+  n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(g*S.vol/100,t+.004);n.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(n).connect(ac.destination);o.start(t);o.stop(t+d+.02);
+}
+
+/* ---------- trainer: fixed 48-dot track, impact at dot 19 ---------- */
+const N=49,IMP=24,MAXIN=18,DPI=20/MAXIN;   // centred impact; room for a follow-through up to 120% of a 20-dot backswing
+const TOP=2*Math.PI/3,FADE_MS=10,FADE=0.647;
+const COL={start:[255,0,0],mid:[0,170,0],end:[0,0,255],flash:[255,255,255]};
+const fwdProfile=t=>(Math.sin(t)-0.5*Math.sin(2*t))/1.2990381;
+
+const T=(()=>{
+  const buf=new Float32Array(N*3);
+  let M={},phase=2,t0=0,beat=1,running=false;   // starts idle so the first tap also unlocks audio
+  const back=u=>{const u3=u*u*u;return M.a3*u3+M.a4*u3*u+M.a5*u3*u*u;};
+  const pix=(i,w)=>{if(i<0||i>=N)return;for(let c=0;c<3;c++)buf[i*3+c]=Math.min(255,buf[i*3+c]+255*w);};
+  const dot=(i,c)=>{i=clamp(i,0,N-1);buf[i*3]=c[0];buf[i*3+1]=c[1];buf[i*3+2]=c[2];};
+
+  /* p: {b: backswing in dots, follow, down, back, pause (ms)} */
+  function set(p){
+    M={...p};const r=p.back/p.down,al=-2*Math.pow(Math.PI*r/3,2);
+    M.a5=(al+12)/2;M.a4=-3-2*M.a5;M.a3=4+M.a5;M.f=p.b*p.follow;M.sc=Math.max(1,p.follow);   // sc stretches the curve when follow-through exceeds the backswing
+    let lo=Math.PI,hi=4*Math.PI/3;
+    for(let i=0;i<24;i++){const m=(lo+hi)/2;if(fwdProfile(m)>-p.follow/M.sc)lo=m;else hi=m;}
+    M.fwd=p.down*3*((lo+hi)/2-TOP)/Math.PI;
+    M.topF=M.impF=0;M.impDone=false;buf.fill(0);phase=2;t0=performance.now();
+  }
+  function step(now,dt){
+    const k=Math.pow(FADE,dt/FADE_MS);for(let i=0;i<buf.length;i++)buf[i]*=k;
+    dot(IMP,now<M.impF?COL.flash:COL.mid);
+    dot(Math.round(IMP+M.b),now<M.topF?COL.flash:COL.end);
+    dot(Math.round(IMP-M.f),COL.start);
+    const el=now-t0;let pos=null;
+    if(phase===0){
+      pos=IMP+M.b*back(Math.min(1,el/M.back));
+      if(beat*M.down<M.back-5&&el>=beat*M.down){tone('beat');beat++;}
+      if(el>=M.back){phase=1;t0+=M.back;M.topF=now+120;M.impDone=false;tone('top');}
+    }else if(phase===1){
+      pos=IMP+M.b*M.sc*fwdProfile(TOP+(Math.PI/3)*Math.min(el,M.fwd)/M.down);
+      if(!M.impDone&&el>=M.down){M.impDone=true;M.impF=now+120;tone('impact');}
+      if(el>=M.fwd){phase=2;t0+=M.fwd;}
+    }else{
+      dot(IMP,(el%500)<250?COL.flash:COL.mid);            // ready blink
+      if(el>=M.pause){phase=0;t0+=M.pause;beat=1;tone('go');}
+    }
+    if(pos!==null){const i=Math.floor(pos),fr=pos-i;pix(i,1-fr);pix(i+1,fr);}
+  }
+  const cv=$('c'),ctx=cv.getContext('2d');
+  function draw(){
+    const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+    if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const sp=w/N,r=Math.min(sp*0.38,h*0.3),br=1;
+    for(let i=0;i<N;i++){
+      const R=buf[i*3]*br,G=buf[i*3+1]*br,B=buf[i*3+2]*br,lit=R+G+B>=12;
+      ctx.beginPath();ctx.arc((i+0.5)*sp,h/2,r,0,Math.PI*2);
+      ctx.fillStyle=lit?`rgb(${R|0},${G|0},${B|0})`:'#262b33';
+      ctx.shadowColor=lit?ctx.fillStyle:'transparent';ctx.shadowBlur=lit?r*1.6:0;
+      ctx.fill();
+    }
+    ctx.shadowBlur=0;
+  }
+  let last=0;
+  function frame(now){
+    let dt=now-last;last=now;
+    if(dt>300){phase=2;t0=now;dt=16;}                    // resumed from background
+    if(running)step(now,dt);
+    else{buf.fill(0);dot(IMP,COL.mid);dot(Math.round(IMP+M.b),COL.end);dot(Math.round(IMP-M.f),COL.start);}   // idle: show the three markers
+    draw();requestAnimationFrame(frame);
+  }
+  return{set,cv,start:()=>requestAnimationFrame(frame),
+    get running(){return running;},
+    toggle(){running=!running;if(!running)buf.fill(0);return running;}};
+})();
+
+/* ---------- parameters per tab ---------- */
+function params(){
+  if(S.tab==='stroke'){
+    const r=RATIO[S.type],down=S.down*1000/FPS,back=down*r;
+    return{b:S.size/100*23,follow:.8,down,back,pause:S.spause*1000,
+      info:`${S.down*r}/${S.down} frames · back ${(back/1000).toFixed(2)} s · down ${(down/1000).toFixed(2)} s · total ${((back+down)/1000).toFixed(2)} s`};
+  }
+  const U=UNIT[S.units].sm,raw=S.ref*Math.sqrt(S.putt/S.stimp),inch=clamp(raw,1,MAXIN),down=60000/S.tempo;
+  return{b:inch*DPI,follow:PSTYLE[S.pstyle]||1,down,back:down*S.ratio,pause:S.pause*1000,
+    info:`Backswing ${(inch*U.k).toFixed(1)} ${U.u} · back ${(down*S.ratio/1000).toFixed(2)} s · down ${(down/1000).toFixed(2)} s`+(raw>MAXIN?' · capped at display limit':'')};
+}
+function apply(){
+  const p=params();T.set(p);$('out').textContent=p.info;
+  const d=$('desc');if(d)d.textContent=DESC[S.type][S.down]||'Custom tempo';
+}
+
+/* ---------- control builders ---------- */
+const presetSets=[];
+function slider(parent,{key,label,min,max,step,k=1,unit,fmt,quiet}){
+  const wrap=document.createElement('label'),row=document.createElement('span'),out=document.createElement('output'),inp=document.createElement('input');
+  row.className='row';row.append(label,out);
+  inp.type='range';inp.min=min;inp.max=max;inp.step=step;
+  const show=()=>{const v=S[key]*k;inp.value=v;inp.style.setProperty('--p',((inp.value-min)/(max-min)*100)+'%');out.textContent=(fmt?fmt(+inp.value):inp.value)+(unit?' '+unit:'');};
+  inp.addEventListener('input',()=>{S[key]=+inp.value/k;show();if(!quiet)apply();refreshPresets();});
+  inp.addEventListener('change',save);
+  wrap.append(row,inp);parent.append(wrap);show();
+}
+function presets(parent,key,list,quiet){
+  const box=document.createElement('div'),set={key,buttons:[]};box.className='seg';
+  list.forEach(([text,val])=>{
+    const b=document.createElement('button');b.type='button';b.textContent=text;
+    b.onclick=()=>{S[key]=val;save();build();if(!quiet)apply();};
+    set.buttons.push([b,val]);box.append(b);
+  });
+  presetSets.push(set);parent.append(box);
+}
+const isSet=(a,b)=>typeof b==='number'?Math.abs(a-b)<.01:a===b;
+function refreshPresets(){presetSets.forEach(({key,buttons})=>buttons.forEach(([b,v])=>b.classList.toggle('on',isSet(S[key],v))));}
+
+function build(){
+  presetSets.length=0;['gQ','gA','gB','gS'].forEach(id=>$(id).replaceChildren());
+  document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.tab===S.tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
+  $('run').textContent=T.running?'Stop':'Start';$('run').classList.toggle('primary',!T.running);
+  const Q=$('gQ'),A=$('gA'),B=$('gB');
+  const label=(parent,t)=>{const p=document.createElement('p');p.className='small';p.style.margin='12px 0 0';p.textContent=t;parent.append(p);};
+  if(S.tab==='putter'){
+    const U=UNIT[S.units];
+    $('hA').textContent='Green & calibration';$('hB').textContent='Timing';$('dlgT').textContent='TempoPutter settings';
+    // main screen: what you change putt to putt
+    slider(Q,{key:'putt',label:'Putt length',min:U.len.min,max:U.len.max,step:U.len.step,k:U.len.k,unit:U.len.u,fmt:v=>v.toFixed(U.len.step<1?1:0)});
+    presets(Q,'putt',U.len.presets.map(p=>[p+' '+U.len.u,p/U.len.k]));
+    slider(Q,{key:'tempo',label:'Tempo',min:60,max:220,step:1,unit:'BPM'});
+    label(Q,'Backswing : downswing ratio');
+    presets(Q,'ratio',[['1:2',.5],['1:1',1],['2:1',2],['3:1',3]]);
+    label(Q,'Putting style: follow-through compared with backswing');
+    presets(Q,'pstyle',[['Short \u00b7 67%','short'],['Equal','equal'],['Longer \u00b7 120%','long']]);
+    // settings panel: set once and forget
+    presets(A,'units',[['ft / in','imperial'],['m / cm','metric']]);
+    slider(A,{key:'stimp',label:'Green speed (Stimp)',min:6,max:15,step:.5,fmt:v=>v.toFixed(1)});
+    slider(A,{key:'ref',label:'Calibration: backswing at 10 ft, Stimp 10',min:U.sm.min,max:U.sm.max,step:U.sm.step,k:U.sm.k,unit:U.sm.u,fmt:v=>v.toFixed(1)});
+    slider(B,{key:'ratio',label:'Ratio fine-tune',min:.5,max:3,step:.1,fmt:v=>v.toFixed(1)+' : 1'});
+    {const h=document.createElement('p');h.className='small';h.textContent='Backswing time ÷ downswing time. The ratio buttons on the main screen jump to common values; this slider sets in-between values such as 2.4 : 1. Tempo sets the downswing time and the ratio sets how much longer the backswing takes.';B.append(h);}
+    slider(B,{key:'pause',label:'Pause between strokes',min:.5,max:5,step:.1,unit:'s',fmt:v=>v.toFixed(1)});
+  }else{
+    const r=RATIO[S.type],base=S.type==='long'?6:7;
+    $('hA').textContent='Fine-tune tempo';$('hB').textContent='Timing & stroke length';$('dlgT').textContent='TempoStroke settings';
+    label(Q,'Swing type');Q.lastChild.style.marginTop='0';
+    presets(Q,'type',[['Full swing \u00b7 3:1','long'],['Short game & putting \u00b7 2:1','short']]);
+    label(Q,'Tour Tempo (backswing / downswing frames)');
+    presets(Q,'down',[0,1,2,3,4].map(i=>[`${(base+i)*r}/${base+i}`,base+i]));
+    const d=document.createElement('p');d.className='small';d.id='desc';Q.append(d);
+    slider(A,{key:'down',label:'Downswing frames (30 fps)',min:4,max:12,step:1,fmt:v=>`${v*r}/${v}`});
+    const n=document.createElement('p');n.className='small';
+    n.textContent='Tour Tempo (John Novosel) counts the swing in frames of 30 fps video. The ratio stays constant while the speed varies. Pick the tempo that feels most natural.';A.append(n);
+    slider(B,{key:'spause',label:'Pause between strokes',min:.5,max:5,step:.1,unit:'s',fmt:v=>v.toFixed(1)});
+    slider(B,{key:'size',label:'Stroke length',min:30,max:100,step:5,unit:'%'});
+  }
+  const G=$('gS');const gl=document.createElement('p');gl.className='small';gl.textContent='Sound';G.append(gl);
+  presets(G,'snd',[['Off','off'],['Tones','tones'],['Tones + beats','beats']],true);
+  slider(G,{key:'vol',label:'Volume',min:0,max:100,step:5,unit:'%',quiet:true});
+  refreshPresets();
+}
+
+/* ---------- navigation & buttons ---------- */
+function go(tab){if(tab!==S.tab){S.tab=tab;save();}if(location.hash!=='#'+tab)location.hash=tab;build();apply();}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if((t==='putter'||t==='stroke')&&t!==S.tab){S.tab=t;save();build();apply();}});
+$('run').onclick=()=>{unlock();T.toggle();build();apply();setWake();};
+const dlg=$('dlg');
+$('settings').onclick=()=>dlg.showModal();
+$('done').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
+$('reset').onclick=()=>{const keys=S.tab==='putter'?PUTTER_KEYS:STROKE_KEYS;keys.forEach(k=>S[k]=D[k]);save();build();apply();};
+
+/* ---------- fullscreen (rotated fallback for iOS Safari) ---------- */
+const cv=T.cv,fsBtn=$('fs');
+const fbOn=()=>{cv.classList.add('fallback');document.body.classList.add('fs');fsBtn.textContent='Exit fullscreen';};
+const fbOff=()=>{cv.classList.remove('fallback');document.body.classList.remove('fs');fsBtn.textContent='Fullscreen';};
+$('exitFs').onclick=fbOff;
+fsBtn.onclick=async()=>{
+  if(cv.classList.contains('fallback'))return fbOff();
+  if(document.fullscreenElement)return document.exitFullscreen();
+  if(!cv.requestFullscreen)return fbOn();
+  try{await cv.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch(e){}}catch(e){fbOn();}
 };
 document.addEventListener('fullscreenchange',()=>{
-  if(!cv.classList.contains('landscape-fallback'))document.body.classList.remove('landscape-mode');
-  fsButton.textContent=(document.fullscreenElement||cv.classList.contains('landscape-fallback'))?'Exit fullscreen':'Fullscreen landscape';
+  fsBtn.textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';
   if(!document.fullscreenElement){try{screen.orientation?.unlock?.();}catch(e){}}
 });
-document.getElementById('reset').onclick=()=>{  // keeps LED density, strip length, on/off and zoom
-  S={...D,density:S.density,count:S.count,on:S.on,zoom:S.zoom};save();show();compute();};
 
-show();compute();requestAnimationFrame(frame);
+/* ---------- keep screen awake while running ---------- */
+let wake=null;
+async function setWake(){
+  try{
+    if(T.running&&!wake&&document.visibilityState==='visible'&&navigator.wakeLock){
+      wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});
+    }else if(!T.running&&wake){await wake.release();wake=null;}
+  }catch(e){wake=null;}
+}
+document.addEventListener('visibilitychange',setWake);
+
+const h=location.hash.slice(1);if(h==='putter'||h==='stroke')S.tab=h;
+build();apply();setWake();T.start();
 </script>
 </body></html>
