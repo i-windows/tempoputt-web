@@ -1,3 +1,9 @@
+/*----
+DB
+2026
+Putting and fullswing stuff
+
+---------- */
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -122,14 +128,29 @@ const DESC={
 
 /* ---------- metronome (Web Audio) ---------- */
 let ac=null;
-function unlock(){   // must run inside a tap or click; the silent blip primes iOS Safari
+/* iPhones mute Web Audio when the silent switch is on. Playing a looping silent <audio> clip
+   moves the page to the "playback" audio session, so the tones are heard either way. */
+let keep=null;
+function silentWav(){
+  const n=8000,v=new DataView(new ArrayBuffer(44+n)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  let bin='';for(let i=0;i<44+n;i++)bin+=String.fromCharCode(i<44?v.getUint8(i):128);
+  return 'data:audio/wav;base64,'+btoa(bin);
+}
+function unlock(){   // must run inside a tap or click
   try{
+    if(navigator.audioSession)navigator.audioSession.type='playback';
     ac=ac||new(window.AudioContext||window.webkitAudioContext)();
-    if(ac.state==='running')return;
-    ac.resume();
-    const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0);
+    if(ac.state!=='running'){
+      ac.resume();
+      const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0);
+    }
+    if(!keep){keep=new Audio(silentWav());keep.loop=true;keep.setAttribute('playsinline','');}
+    if(keep.paused)keep.play().catch(()=>{});
   }catch(e){}
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&keep)keep.pause();});
 ['pointerdown','touchend','click','keydown'].forEach(e=>document.addEventListener(e,unlock,{passive:true}));
 const SOUNDS={go:[660,.09,.8],top:[880,.09,.8],impact:[1320,.16,1],beat:[1000,.035,.45]};   // [Hz, seconds, gain]
 function tone(kind){
