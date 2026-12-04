@@ -2,6 +2,7 @@
 DB
 2026
 Putting and fullswing stuff
+built by me, fixed by Claude.
 
 ---------- */
 <!DOCTYPE html>
@@ -55,10 +56,14 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .small{color:var(--muted);font-size:12px;margin:8px 0 0}
 .foot{display:flex;justify-content:center;margin-top:12px}
 .foot button{min-height:38px;font-size:14px}
-.snd{margin-top:10px}
+.snd{margin-top:10px;display:flex;align-items:center;gap:12px}
 .snd>p{display:none}
-.snd .seg{margin-top:0}
-.snd label{margin-top:4px}
+.snd .seg{margin:0;flex:1 1 auto}
+.snd .seg button{flex:1 1 0;padding:4px 8px;font-size:13px}
+.snd label{display:flex;align-items:center;gap:6px;margin:0;flex:1 1 0;min-width:0}
+.snd label::before{content:"";flex:none;width:18px;height:18px;background:var(--muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E") center/contain no-repeat}
+.snd input{flex:1;min-width:0;width:auto}
+.snd .row{display:none}
 dialog{inset:0;margin:auto;width:min(720px,calc(100% - 24px));max-height:calc(100dvh - 48px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--fg);overflow:auto}
 dialog::backdrop{background:#0006}
 .sheet{padding:0 14px 14px}
@@ -66,6 +71,7 @@ dialog::backdrop{background:#0006}
 .sheethead h2{margin:0}
 .sheethead button{min-height:34px;padding:4px 16px;font-size:14px}
 dialog .grid{margin-top:0}
+@media (min-width:720px){#look{grid-column:1/-1}}
 @media (min-width:900px) and (orientation:landscape){canvas{height:164px}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head><body>
@@ -79,12 +85,12 @@ dialog .grid{margin-top:0}
   <canvas id="c" aria-label="Tempo trainer"></canvas>
   <button id="exitFs" type="button">Back to page</button>
   <div class="legend">
-    <span><span style="color:#4d6bff">●</span> top of backswing</span>
-    <span><span style="color:#2fd06b">●</span> impact</span>
-    <span><span style="color:#ff4d4d">●</span> end of follow-through</span>
+    <span><span style="color:var(--c-top,#4d6bff)">●</span> top of backswing</span>
+    <span><span style="color:var(--c-imp,#2fd06b)">●</span> impact</span>
+    <span><span style="color:var(--c-fin,#ff4d4d)">●</span> end of follow-through</span>
   </div>
   <p class="readout" id="out" aria-live="polite"></p>
-  <div class="actions"><button id="run" class="primary" type="button"></button><button id="fs" type="button">Fullscreen</button><button id="settings" type="button">Settings</button></div>
+  <div class="actions"><button id="run" type="button"></button><button id="fs" type="button">Fullscreen</button><button id="settings" type="button">Settings</button></div>
   <div class="snd" id="gS"></div>
 </section>
 
@@ -94,6 +100,7 @@ dialog .grid{margin-top:0}
 <div class="grid">
   <section class="card"><h2 id="hA"></h2><div id="gA"></div></section>
   <section class="card"><h2 id="hB"></h2><div id="gB"></div></section>
+  <section class="card" id="look"><h2>Appearance</h2><div id="gP"></div></section>
 
 </div>
 <div class="foot"><button id="reset" type="button">Reset this tab</button></div></div></dialog>
@@ -104,7 +111,7 @@ dialog .grid{margin-top:0}
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 /* ---------- settings (putt in ft and ref in in internally) ---------- */
-const D={tab:'putter',units:'imperial',snd:'tones',vol:60,
+const D={tab:'putter',units:'imperial',snd:'tones',theme:'auto',palette:'classic',dots:'medium',
   putt:10,stimp:10,tempo:180,ratio:2,pause:2,ref:7.5,pstyle:'equal',        // TempoPutter
   type:'long',down:8,spause:2,size:100};                      // TempoStroke
 const PUTTER_KEYS=['putt','stimp','tempo','ratio','pause','ref','pstyle'],STROKE_KEYS=['type','down','spause','size'];
@@ -154,25 +161,36 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&keep)keep.
 ['pointerdown','touchend','click','keydown'].forEach(e=>document.addEventListener(e,unlock,{passive:true}));
 const SOUNDS={go:[660,.09,.8],top:[880,.09,.8],impact:[1320,.16,1],beat:[1000,.035,.45]};   // [Hz, seconds, gain]
 function tone(kind){
-  if(S.snd==='off'||!ac||S.vol<=0||(kind==='beat'&&S.snd!=='beats'))return;
+  if(S.snd==='off'||!ac||(kind==='beat'&&S.snd!=='beats'))return;
   if(ac.state!=='running'){ac.resume();return;}
   const [f,d,g]=SOUNDS[kind],o=ac.createOscillator(),n=ac.createGain(),t=ac.currentTime;
   o.type='sine';o.frequency.value=f;
-  n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(g*S.vol/100,t+.004);n.gain.exponentialRampToValueAtTime(.0001,t+d);
+  n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(g,t+.004);n.gain.exponentialRampToValueAtTime(.0001,t+d);
   o.connect(n).connect(ac.destination);o.start(t);o.stop(t+d+.02);
 }
 
 /* ---------- trainer: fixed 48-dot track, impact at dot 19 ---------- */
 const N=49,IMP=24,MAXIN=18,DPI=20/MAXIN;   // centred impact; room for a follow-through up to 120% of a 20-dot backswing
 const TOP=2*Math.PI/3,FADE_MS=10,FADE=0.647;
-const COL={start:[255,0,0],mid:[0,170,0],end:[0,0,255],flash:[255,255,255]};
+const PALETTES={   // start = end of follow-through, mid = impact, end = top of backswing, move = travelling dot
+  classic:{name:'Classic',start:[255,0,0],mid:[0,170,0],end:[0,0,255],move:[255,255,255]},
+  cvd:{name:'Colour-blind',start:[213,94,0],mid:[0,158,115],end:[86,180,233],move:[255,255,255]},
+  neon:{name:'Neon',start:[255,0,200],mid:[120,255,0],end:[0,220,255],move:[255,255,255]}
+};
+const COL={flash:[255,255,255]};
+function applyLook(){
+  Object.assign(COL,PALETTES[S.palette]||PALETTES.classic);
+  const st=document.documentElement.style,rgb=c=>`rgb(${c})`;
+  st.setProperty('--c-top',rgb(COL.end));st.setProperty('--c-imp',rgb(COL.mid));st.setProperty('--c-fin',rgb(COL.start));
+  if(S.theme==='light'||S.theme==='dark')document.documentElement.dataset.theme=S.theme;else delete document.documentElement.dataset.theme;
+}
 const fwdProfile=t=>(Math.sin(t)-0.5*Math.sin(2*t))/1.2990381;
 
 const T=(()=>{
   const buf=new Float32Array(N*3);
   let M={},phase=2,t0=0,beat=1,running=false;   // starts idle so the first tap also unlocks audio
   const back=u=>{const u3=u*u*u;return M.a3*u3+M.a4*u3*u+M.a5*u3*u*u;};
-  const pix=(i,w)=>{if(i<0||i>=N)return;for(let c=0;c<3;c++)buf[i*3+c]=Math.min(255,buf[i*3+c]+255*w);};
+  const pix=(i,w)=>{if(i<0||i>=N)return;for(let c=0;c<3;c++)buf[i*3+c]=Math.min(255,buf[i*3+c]+COL.move[c]*w);};
   const dot=(i,c)=>{i=clamp(i,0,N-1);buf[i*3]=c[0];buf[i*3+1]=c[1];buf[i*3+2]=c[2];};
 
   /* p: {b: backswing in dots, follow, down, back, pause (ms)} */
@@ -209,10 +227,13 @@ const T=(()=>{
     const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const sp=w/N,r=Math.min(sp*0.38,h*0.3),br=1;
-    for(let i=0;i<N;i++){
+    // Dot size: Small shows the whole track; Medium/Large crop the view around the stroke so dots are bigger
+    const need=Math.ceil(Math.max(M.b,M.f))+1;
+    const half=S.dots==='small'?IMP:clamp(S.dots==='large'?Math.max(9,need+2):Math.max(14,need+3),need,IMP);
+    const a=IMP-half,z=IMP+half,sp=w/(z-a+1),r=Math.min(sp*0.38,h*0.3),br=1;
+    for(let i=a;i<=z;i++){
       const R=buf[i*3]*br,G=buf[i*3+1]*br,B=buf[i*3+2]*br,lit=R+G+B>=12;
-      ctx.beginPath();ctx.arc((i+0.5)*sp,h/2,r,0,Math.PI*2);
+      ctx.beginPath();ctx.arc((i-a+0.5)*sp,h/2,r,0,Math.PI*2);
       ctx.fillStyle=lit?`rgb(${R|0},${G|0},${B|0})`:'#262b33';
       ctx.shadowColor=lit?ctx.fillStyle:'transparent';ctx.shadowBlur=lit?r*1.6:0;
       ctx.fill();
@@ -243,7 +264,7 @@ function params(){
   return{b:inch*DPI,follow:PSTYLE[S.pstyle]||1,down,back:down*S.ratio,pause:S.pause*1000,
     info:`Backswing ${(inch*U.k).toFixed(1)} ${U.u} · back ${(down*S.ratio/1000).toFixed(2)} s · down ${(down/1000).toFixed(2)} s`+(raw>MAXIN?' · capped at display limit':'')};
 }
-function apply(){
+function apply(){applyLook();
   const p=params();T.set(p);$('out').textContent=p.info;
   const d=$('desc');if(d)d.textContent=DESC[S.type][S.down]||'Custom tempo';
 }
@@ -253,7 +274,7 @@ const presetSets=[];
 function slider(parent,{key,label,min,max,step,k=1,unit,fmt,quiet}){
   const wrap=document.createElement('label'),row=document.createElement('span'),out=document.createElement('output'),inp=document.createElement('input');
   row.className='row';row.append(label,out);
-  inp.type='range';inp.min=min;inp.max=max;inp.step=step;
+  inp.type='range';inp.setAttribute('aria-label',label);inp.min=min;inp.max=max;inp.step=step;
   const show=()=>{const v=S[key]*k;inp.value=v;inp.style.setProperty('--p',((inp.value-min)/(max-min)*100)+'%');out.textContent=(fmt?fmt(+inp.value):inp.value)+(unit?' '+unit:'');};
   inp.addEventListener('input',()=>{S[key]=+inp.value/k;show();if(!quiet)apply();refreshPresets();});
   inp.addEventListener('change',save);
@@ -263,7 +284,7 @@ function presets(parent,key,list,quiet){
   const box=document.createElement('div'),set={key,buttons:[]};box.className='seg';
   list.forEach(([text,val])=>{
     const b=document.createElement('button');b.type='button';b.textContent=text;
-    b.onclick=()=>{S[key]=val;save();build();if(!quiet)apply();};
+    b.onclick=()=>{S[key]=val;save();build();if(!quiet)apply();else applyLook();};
     set.buttons.push([b,val]);box.append(b);
   });
   presetSets.push(set);parent.append(box);
@@ -272,9 +293,9 @@ const isSet=(a,b)=>typeof b==='number'?Math.abs(a-b)<.01:a===b;
 function refreshPresets(){presetSets.forEach(({key,buttons})=>buttons.forEach(([b,v])=>b.classList.toggle('on',isSet(S[key],v))));}
 
 function build(){
-  presetSets.length=0;['gQ','gA','gB','gS'].forEach(id=>$(id).replaceChildren());
+  presetSets.length=0;['gQ','gA','gB','gS','gP'].forEach(id=>$(id).replaceChildren());
   document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.tab===S.tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
-  $('run').textContent=T.running?'Stop':'Start';$('run').classList.toggle('primary',!T.running);
+  $('run').textContent=T.running?'Stop':'Start';$('run').classList.toggle('primary',T.running);
   const Q=$('gQ'),A=$('gA'),B=$('gB');
   const label=(parent,t)=>{const p=document.createElement('p');p.className='small';p.style.margin='12px 0 0';p.textContent=t;parent.append(p);};
   if(S.tab==='putter'){
@@ -311,49 +332,8 @@ function build(){
   }
   const G=$('gS');const gl=document.createElement('p');gl.className='small';gl.textContent='Sound';G.append(gl);
   presets(G,'snd',[['Off','off'],['Tones','tones'],['Tones + beats','beats']],true);
-  slider(G,{key:'vol',label:'Volume',min:0,max:100,step:5,unit:'%',quiet:true});
-  refreshPresets();
-}
-
-/* ---------- navigation & buttons ---------- */
-function go(tab){if(tab!==S.tab){S.tab=tab;save();}if(location.hash!=='#'+tab)location.hash=tab;build();apply();}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-addEventListener('hashchange',()=>{const t=location.hash.slice(1);if((t==='putter'||t==='stroke')&&t!==S.tab){S.tab=t;save();build();apply();}});
-$('run').onclick=()=>{unlock();T.toggle();build();apply();setWake();};
-const dlg=$('dlg');
-$('settings').onclick=()=>dlg.showModal();
-$('done').onclick=()=>dlg.close();
-dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
-$('reset').onclick=()=>{const keys=S.tab==='putter'?PUTTER_KEYS:STROKE_KEYS;keys.forEach(k=>S[k]=D[k]);save();build();apply();};
-
-/* ---------- fullscreen (rotated fallback for iOS Safari) ---------- */
-const cv=T.cv,fsBtn=$('fs');
-const fbOn=()=>{cv.classList.add('fallback');document.body.classList.add('fs');fsBtn.textContent='Exit fullscreen';};
-const fbOff=()=>{cv.classList.remove('fallback');document.body.classList.remove('fs');fsBtn.textContent='Fullscreen';};
-$('exitFs').onclick=fbOff;
-fsBtn.onclick=async()=>{
-  if(cv.classList.contains('fallback'))return fbOff();
-  if(document.fullscreenElement)return document.exitFullscreen();
-  if(!cv.requestFullscreen)return fbOn();
-  try{await cv.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch(e){}}catch(e){fbOn();}
-};
-document.addEventListener('fullscreenchange',()=>{
-  fsBtn.textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';
-  if(!document.fullscreenElement){try{screen.orientation?.unlock?.();}catch(e){}}
-});
-
-/* ---------- keep screen awake while running ---------- */
-let wake=null;
-async function setWake(){
-  try{
-    if(T.running&&!wake&&document.visibilityState==='visible'&&navigator.wakeLock){
-      wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;});
-    }else if(!T.running&&wake){await wake.release();wake=null;}
-  }catch(e){wake=null;}
-}
-document.addEventListener('visibilitychange',setWake);
-
-const h=location.hash.slice(1);if(h==='putter'||h==='stroke')S.tab=h;
-build();apply();setWake();T.start();
-</script>
-</body></html>
+  
+  const P=$('gP');
+  label(P,'Theme');P.lastChild.style.marginTop='0';
+  presets(P,'theme',[['Auto','auto'],['Light','light'],['Dark','dark']],true);
+  labe
